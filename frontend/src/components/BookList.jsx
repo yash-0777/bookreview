@@ -1,96 +1,99 @@
-import { Link } from "react-router-dom";
-
-// Demo book data
-const books = [
-  {
-    id: 1,
-    title: "Atomic Habits",
-    author: "James Clear",
-    cover:
-      "https://images-na.ssl-images-amazon.com/images/I/51-uspgqWIL._SX329_BO1,204,203,200_.jpg",
-    description: "A guide to building good habits and breaking bad ones.",
-  },
-  {
-    id: 2,
-    title: "The Alchemist",
-    author: "Paulo Coelho",
-    cover:
-      "https://images-na.ssl-images-amazon.com/images/I/51Z0nLAfLmL._SX331_BO1,204,203,200_.jpg",
-    description: "A magical story about following your dreams.",
-  },
-  {
-    id: 3,
-    title: "Deep Work",
-    author: "Cal Newport",
-    cover:
-      "https://images-na.ssl-images-amazon.com/images/I/41bWcNdTGmL._SX329_BO1,204,203,200_.jpg",
-    description: "Rules for focused success in a distracted world.",
-  },
-];
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import API, { errMsg } from '../api.js';
+import StarRating from './StarRating.jsx';
+import Cover from './Cover.jsx';
 
 export default function BookList() {
+  const [books, setBooks] = useState([]);
+  const [genres, setGenres] = useState([]);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState(''); // debounced search
+  const [genre, setGenre] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    API.get('/books/genres').then((r) => setGenres(r.data)).catch(() => {});
+  }, []);
+
+  // Wait a moment after typing before searching
+  useEffect(() => {
+    const t = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    API.get('/books', { params: { search: query, genre, sort, page, limit: 9 } })
+      .then((r) => {
+        if (cancelled) return;
+        setBooks(r.data.books);
+        setPages(r.data.pages);
+        setTotal(r.data.total);
+      })
+      .catch((e) => !cancelled && setError(errMsg(e)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, [query, genre, sort, page]);
+
   return (
-    <div>
-      <h2 style={{ color: "#6366f1", fontWeight: 700, marginBottom: 24 }}>
-        Featured Books
-      </h2>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: 24,
-        }}
-      >
+    <div id="featured-books">
+      <h2 className="page-title">Discover Books</h2>
+
+      <div className="filters">
+        <input type="search" placeholder="Search by title or author…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search books" />
+        <select value={genre} onChange={(e) => { setGenre(e.target.value); setPage(1); }} aria-label="Filter by genre">
+          <option value="">All genres</option>
+          {genres.map((g) => <option key={g} value={g}>{g}</option>)}
+        </select>
+        <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} aria-label="Sort books">
+          <option value="newest">Newest first</option>
+          <option value="rating">Top rated</option>
+          <option value="title">Title A–Z</option>
+        </select>
+      </div>
+
+      {error && <div className="alert" role="alert">{error}</div>}
+      {loading && <p className="muted">Loading books…</p>}
+      {!loading && !error && books.length === 0 && <p className="muted">No books found. Try a different search.</p>}
+
+      <div className="grid">
         {books.map((book) => (
-          <div
-            key={book.id}
-            style={{
-              background: "#f3f4f6",
-              borderRadius: 12,
-              boxShadow: "0 2px 8px rgba(99,102,241,0.08)",
-              padding: 16,
-              textAlign: "center",
-              transition: "transform 0.2s",
-            }}
-          >
-            <img
-              src={book.cover}
-              alt={book.title}
-              style={{
-                width: "120px",
-                height: "180px",
-                objectFit: "cover",
-                borderRadius: 8,
-                marginBottom: 12,
-                boxShadow: "0 2px 8px rgba(99,102,241,0.12)",
-              }}
-            />
-            <h3 style={{ color: "#6366f1", fontWeight: 600 }}>{book.title}</h3>
-            <p style={{ fontStyle: "italic", color: "#64748b" }}>
-              {book.author}
-            </p>
-            <p style={{ fontSize: 14, color: "#334155", marginBottom: 12 }}>
-              {book.description}
-            </p>
-            <Link
-              to={`/books/${book.id}`}
-              style={{
-                background: "#6366f1",
-                color: "#fff",
-                padding: "8px 16px",
-                borderRadius: 8,
-                textDecoration: "none",
-                fontWeight: 500,
-                fontSize: "1rem",
-                boxShadow: "0 2px 8px rgba(99,102,241,0.08)",
-                transition: "background 0.2s",
-              }}
-            >
-              View Details
-            </Link>
+          <div key={book._id} className="card book-card">
+            <Cover book={book} />
+            <h3>{book.title}</h3>
+            <p className="author">{book.author}</p>
+            {book.genre && <span className="pill">{book.genre}</span>}
+            <div className="rating-row">
+              {book.avgRating ? (
+                <>
+                  <StarRating value={book.avgRating} size="1rem" />
+                  <span className="muted small">{book.avgRating} ({book.reviewCount})</span>
+                </>
+              ) : (
+                <span className="muted small">No reviews yet</span>
+              )}
+            </div>
+            <p className="desc">{book.description}</p>
+            <Link to={`/books/${book._id}`} className="btn btn-sm">View Details</Link>
           </div>
         ))}
       </div>
+
+      {pages > 1 && (
+        <div className="pagination">
+          <button className="btn btn-sm btn-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>← Prev</button>
+          <span className="muted">Page {page} of {pages} · {total} books</span>
+          <button className="btn btn-sm btn-outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next →</button>
+        </div>
+      )}
     </div>
   );
 }

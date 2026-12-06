@@ -1,78 +1,41 @@
-import { useState } from "react";
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { errMsg } from '../api.js';
 
 export default function Login() {
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  function handleChange(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  }
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    alert("Login successful! (Demo)");
+    setError('');
+    setBusy(true);
+    try {
+      await login(form.email, form.password);
+      navigate(location.state?.from || '/', { replace: true });
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div style={{ maxWidth: 400, margin: "0 auto" }}>
-      <h2 style={{ color: "#6366f1", fontWeight: 700, marginBottom: 24 }}>
-        Login to Your Account
-      </h2>
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-          background: "#f3f4f6",
-          padding: 24,
-          borderRadius: 12,
-          boxShadow: "0 2px 8px rgba(99,102,241,0.08)",
-        }}
-      >
-        <input
-          type="email"
-          name="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={handleChange}
-          required
-          style={{
-            padding: 12,
-            borderRadius: 8,
-            border: "1px solid #c7d2fe",
-            fontSize: "1rem",
-          }}
-        />
-        <input
-          type="password"
-          name="password"
-          placeholder="Password"
-          value={form.password}
-          onChange={handleChange}
-          required
-          style={{
-            padding: 12,
-            borderRadius: 8,
-            border: "1px solid #c7d2fe",
-            fontSize: "1rem",
-          }}
-        />
-        <button
-          type="submit"
-          style={{
-            background: "#6366f1",
-            color: "#fff",
-            padding: "12px 0",
-            borderRadius: 8,
-            fontWeight: 600,
-            fontSize: "1.1rem",
-            border: "none",
-            cursor: "pointer",
-            boxShadow: "0 2px 8px rgba(99,102,241,0.08)",
-          }}
-        >
-          Login
-        </button>
+    <div className="form-page">
+      <h2 className="page-title">Login to Your Account</h2>
+      <form onSubmit={handleSubmit} className="card form">
+        {error && <div className="alert" role="alert">{error}</div>}
+        <input type="email" name="email" placeholder="Email" value={form.email} onChange={handleChange} required autoComplete="email" />
+        <input type="password" name="password" placeholder="Password" value={form.password} onChange={handleChange} required autoComplete="current-password" />
+        <button type="submit" className="btn" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button>
+        <p className="muted center">No account? <Link to="/register">Register</Link></p>
       </form>
     </div>
   );

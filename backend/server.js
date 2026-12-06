@@ -1,40 +1,24 @@
+// Local / traditional server (npm start, npm run dev). On Vercel, api/index.js is used instead.
 import dotenv from 'dotenv';
-import express from 'express';
-import cors from 'cors';
-import morgan from 'morgan';
-import connectDB from './db.js';
-import authRoutes from './auth.routes.js';
-import bookRoutes from './books.routes.js';
-import reviewRoutes from './reviews.routes.js';
+import app from './app.js';
+import connectDB from './config/db.js';
 
 dotenv.config();
 
-const app = express();
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not set. Copy .env.example to .env and set it.');
+  process.exit(1);
+}
 
-// Middleware
-app.use(cors({ origin: process.env.CLIENT_URL?.split(',') || '*', credentials: true }));
-app.use(express.json());
-app.use(morgan('dev'));
-
-// Routes
-app.get('/', (_, res) => res.send('📚 Books & Reviews API is running'));
-app.use('/api/auth', authRoutes);
-app.use('/api/books', bookRoutes);
-app.use('/api/reviews', reviewRoutes);
-
-// Start server
 const start = async () => {
   try {
     await connectDB();
     const port = process.env.PORT || 5000;
-    app.listen(port, () =>
-      console.log(`🚀 Server listening on http://localhost:${port}`)
-    );
+    app.listen(port, () => console.log(`Server listening on http://localhost:${port}`));
   } catch (e) {
-    console.error('❌ Failed to start server', e);
+    console.error('Failed to start server:', e.message);
     process.exit(1);
   }
 };
-
 
 start();
